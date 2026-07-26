@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobQue Observability Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #090a0f;
+            --bg-surface: rgba(18, 20, 32, 0.7);
+            --bg-surface-hover: rgba(26, 29, 46, 0.85);
+            --border-glow: rgba(99, 102, 241, 0.15);
+            --border-glow-active: rgba(99, 102, 241, 0.4);
+            
+            --color-primary: #6366f1;
+            --color-primary-glow: rgba(99, 102, 241, 0.3);
+            
+            --color-pending: #3b82f6;
+            --color-pending-glow: rgba(59, 130, 246, 0.25);
+            
+            --color-processing: #f59e0b;
+            --color-processing-glow: rgba(245, 158, 11, 0.25);
+            
+            --color-delayed: #8b5cf6;
+            --color-delayed-glow: rgba(139, 92, 246, 0.25);
+            
+            --color-dead: #ef4444;
+            --color-dead-glow: rgba(239, 68, 68, 0.25);
+            
+            --color-completed: #10b981;
+            --color-completed-glow: rgba(16, 185, 129, 0.25);
+
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-dark: #6b7280;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.05) 0%, transparent 45%);
+            background-attachment: fixed;
+            padding: 2rem;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.3);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.5);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 1.5rem;
+        }
+
+        .logo-section h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a5b4fc 0%, #6366f1 50%, #4f46e5 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-section p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+
+        .global-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        /* Buttons */
+        .btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(12px);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            border: none;
+            box-shadow: 0 4px 12px var(--color-primary-glow);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #818cf8 0%, #5f5fed 100%);
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            color: #f87171;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: rgba(239, 68, 68, 0.5);
+            box-shadow: 0 4px 12px var(--color-dead-glow);
+            transform: translateY(-2px);
+        }
+
+        .status-badge-pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--color-completed);
+            box-shadow: 0 0 8px var(--color-completed);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Top Grid for metrics and job creation */
+        .dashboard-top {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 2rem;
+            margin-bottom: 2.5rem;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-top {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Glassmorphic Panel Card */
+        .panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: border-color 0.3s ease;
+        }
+
+        .panel:hover {
+            border-color: rgba(99, 102, 241, 0.25);
+        }
+
+        .panel-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            font-family: 'Space Grotesk', sans-serif;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.75rem;
+            color: #a5b4fc;
+        }
+
+        /* Metrics grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--accent-color, var(--color-primary));
+        }
+
+        .metric-card:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: translateY(-2px);
+        }
+
+        .metric-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 2.25rem;
+            font-weight: 800;
+            font-family: 'Space Grotesk', sans-serif;
+            margin-top: 0.5rem;
+            color: var(--text-main);
+        }
+
+        /* Enqueue Form styling */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem;
+        }
+
+        @media (max-width: 640px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group.full-width {
+            grid-column: span 2;
+        }
+
+        @media (max-width: 640px) {
+            .form-group.full-width {
+                grid-column: span 1;
+            }
+        }
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            letter-spacing: 0.02em;
+        }
+
+        input, select, textarea {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            color: var(--text-main);
+            padding: 0.75rem;
+            font-family: inherit;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 8px var(--color-primary-glow);
+            background: rgba(0, 0, 0, 0.35);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 1rem;
+        }
+
+        /* Queue Columns Layout */
+        .queues-container {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1.25rem;
+            align-items: start;
+        }
+
+        @media (max-width: 1200px) {
+            .queues-container {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .queues-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .queue-col {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            max-height: 700px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .queue-col:hover {
+            border-color: var(--header-border, var(--border-glow));
+        }
+
+        .queue-header {
+            padding: 1.25rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(180deg, rgba(255,255,255,0.02) 0%, transparent 100%);
+            border-top: 3px solid var(--col-color, var(--color-primary));
+        }
+
+        .queue-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .queue-count {
+            font-size: 0.75rem;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .queue-list {
+            padding: 1rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            flex-grow: 1;
+            min-height: 200px;
+            background: rgba(0,0,0,0.1);
+        }
+
+        .empty-state {
+            color: var(--text-dark);
+            text-align: center;
+            font-size: 0.85rem;
+            padding: 2rem 0;
+            font-style: italic;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .empty-state svg {
+            opacity: 0.3;
+        }
+
+        /* Job Cards inside lists */
+        .job-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            cursor: pointer;
+        }
+
+        .job-card:hover {
+            background: var(--bg-surface-hover);
+            transform: translateY(-2px);
+            border-color: var(--card-glow, rgba(99, 102, 241, 0.3));
+            box-shadow: 0 4px 16px var(--card-glow-shadow, rgba(99, 102, 241, 0.08));
+        }
+
+        .job-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .job-id {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 120px;
+        }
+
+        .job-type-badge {
+            font-size: 0.75rem;
+            padding: 0.15rem 0.45rem;
+            border-radius: 6px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+
+        .job-payload {
+            font-family: 'Courier New', Courier, monospace;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.4rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            color: #a7f3d0;
+            overflow-x: auto;
+            max-height: 60px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .job-meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+            padding-top: 0.5rem;
+            margin-top: 0.25rem;
+        }
+
+        .job-attempts {
+            font-weight: 600;
+            color: #f3f4f6;
+        }
+
+        .countdown-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            color: var(--color-delayed);
+            font-weight: 600;
+        }
+
+        .job-error-msg {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            font-size: 0.7rem;
+            padding: 0.4rem;
+            border-radius: 6px;
+            word-break: break-word;
+            max-height: 80px;
+            overflow-y: auto;
+        }
+
+        /* Toast notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            z-index: 1000;
+        }
+
+        .toast {
+            background: rgba(18, 20, 32, 0.95);
+            border-left: 4px solid var(--color-primary);
+            color: var(--text-main);
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            backdrop-filter: blur(10px);
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(120%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .toast.success { border-left-color: var(--color-completed); }
+        .toast.error { border-left-color: var(--color-dead); }
+        .toast.warning { border-left-color: var(--color-processing); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <h1><span class="status-badge-pulse"></span> JobQue Observability</h1>
+            <p>Real-time visual monitoring & pipeline simulator</p>
+        </div>
+        <div class="global-controls">
+            <button class="btn btn-primary" id="btn-run-tests" onclick="runAutomatedTests()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+                Run Automated Tests
+            </button>
+            <button class="btn btn-primary" id="btn-bombard" onclick="bombardQueue()" style="background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%); border: none; box-shadow: 0 4px 12px rgba(244, 63, 94, 0.35);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                Bombard Concurrent Load
+            </button>
+            <button class="btn" id="btn-refresh" onclick="fetchData()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                Refresh
+            </button>
+            <button class="btn btn-danger" id="btn-clear" onclick="clearDatabase()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
+                Clear Database
+            </button>
+        </div>
+    </header>
+
+    <div class="dashboard-top">
+        <!-- Metrics panel -->
+        <div class="panel">
+            <div class="panel-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                Pipeline Metrics
+            </div>
+            <div class="metrics-grid">
+                <div class="metric-card" style="--accent-color: var(--color-pending);">
+                    <div class="metric-label">Pending</div>
+                    <div class="metric-value" id="metric-pending">0</div>
+                </div>
+                <div class="metric-card" style="--accent-color: var(--color-processing);">
+                    <div class="metric-label">Processing</div>
+                    <div class="metric-value" id="metric-processing">0</div>
+                </div>
+                <div class="metric-card" style="--accent-color: var(--color-delayed);">
+                    <div class="metric-label">Delayed</div>
+                    <div class="metric-value" id="metric-delayed">0</div>
+                </div>
+                <div class="metric-card" style="--accent-color: var(--color-dead);">
+                    <div class="metric-label">Dead (DLQ)</div>
+                    <div class="metric-value" id="metric-dead">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Job Form Panel -->
+        <div class="panel">
+            <div class="panel-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                Enqueue New Job / Simulate Event
+            </div>
+            <form id="enqueue-form" onsubmit="handleEnqueue(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="job-type">Job Type / Scenario</label>
+                        <select id="job-type" onchange="updateDefaultPayload(this.value)">
+                            <option value="welcome_email">Welcome Email (Succeeds)</option>
+                            <option value="process_payment">Process Payment (Succeeds)</option>
+                            <option value="fail_scenario">Network Error Scenario (Retries & Succeeds)</option>
+                            <option value="crash_scenario">Simulated Crash (Tests Idempotency)</option>
+                            <option value="dead_scenario">Fatal Fail Scenario (Hits DLQ)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="max-retries">Max Retries</label>
+                        <input type="number" id="max-retries" min="0" max="10" value="3">
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="job-payload">Job Payload (JSON)</label>
+                        <textarea id="job-payload">{"userId": "101", "email": "user@example.com"}</textarea>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                        Queue Simulated Job
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Queues Visualization Columns -->
+    <div class="queues-container">
+        <!-- 1. Pending Column -->
+        <div class="queue-col" style="--col-color: var(--color-pending); --header-border: rgba(59, 130, 246, 0.3);">
+            <div class="queue-header">
+                <div class="queue-title" style="color: var(--color-pending)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                    Pending (Main)
+                </div>
+                <span class="queue-count" id="count-pending">0</span>
+            </div>
+            <div class="queue-list" id="list-pending"></div>
+        </div>
+
+        <!-- 2. Processing Column -->
+        <div class="queue-col" style="--col-color: var(--color-processing); --header-border: rgba(245, 158, 11, 0.3);">
+            <div class="queue-header">
+                <div class="queue-title" style="color: var(--color-processing)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                    Processing
+                </div>
+                <span class="queue-count" id="count-processing">0</span>
+            </div>
+            <div class="queue-list" id="list-processing"></div>
+        </div>
+
+        <!-- 3. Delayed Column -->
+        <div class="queue-col" style="--col-color: var(--color-delayed); --header-border: rgba(139, 92, 246, 0.3);">
+            <div class="queue-header">
+                <div class="queue-title" style="color: var(--color-delayed)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                    Delayed (ZSet)
+                </div>
+                <span class="queue-count" id="count-delayed">0</span>
+            </div>
+            <div class="queue-list" id="list-delayed"></div>
+        </div>
+
+        <!-- 4. Dead Letter Queue Column -->
+        <div class="queue-col" style="--col-color: var(--color-dead); --header-border: rgba(239, 68, 68, 0.3);">
+            <div class="queue-header">
+                <div class="queue-title" style="color: var(--color-dead)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM12 8v4M12 16h.01"/></svg>
+                    Dead Letter (DLQ)
+                </div>
+                <span class="queue-count" id="count-dead">0</span>
+            </div>
+            <div class="queue-list" id="list-dead"></div>
+        </div>
+
+        <!-- 5. Completed Column -->
+        <div class="queue-col" style="--col-color: var(--color-completed); --header-border: rgba(16, 185, 129, 0.3);">
+            <div class="queue-header">
+                <div class="queue-title" style="color: var(--color-completed)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+                    Completed
+                </div>
+                <span class="queue-count" id="count-completed">0</span>
+            </div>
+            <div class="queue-list" id="list-completed"></div>
+        </div>
+    </div>
+
+    <!-- Visual Terminal Console Panel -->
+    <div class="panel" id="terminal-panel" style="margin-top: 2.5rem; display: none;">
+        <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <span style="display: flex; align-items: center; gap: 0.5rem; color: #a5b4fc;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+                Test Suite Console Output
+            </span>
+            <button class="btn" style="padding: 0.2rem 0.6rem; font-size: 0.75rem;" onclick="hideTerminal()">Close Console</button>
+        </div>
+        <pre id="terminal-output" style="
+            background: #020204;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 1.25rem;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            color: #10b981;
+            overflow-y: auto;
+            max-height: 400px;
+            white-space: pre-wrap;
+            line-height: 1.45;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.8);
+        ">Waiting for test output...</pre>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+        const API_BASE = window.location.port === '3000'
+            ? ''
+            : (window.location.protocol.startsWith('file') 
+                ? 'http://localhost:3000' 
+                : window.location.protocol + '//' + window.location.hostname + ':3000');
+
+        const scenarioPayloads = {
+            welcome_email: { userId: "201", email: "welcome@example.com", action: "send_welcome" },
+            process_payment: { orderId: "ord_9901", amount: 150.00, currency: "USD" },
+            fail_scenario: { taskId: "task_404", simulateFail: true, failCountLimit: 2 },
+            crash_scenario: { transactionId: "tx_77", simulateCrash: true },
+            dead_scenario: { taskId: "task_fatal", forceFatal: true }
+        };
+
+        function updateDefaultPayload(scenario) {
+            const textarea = document.getElementById('job-payload');
+            textarea.value = JSON.stringify(scenarioPayloads[scenario] || {}, null, 2);
+            
+            const maxRetries = document.getElementById('max-retries');
+            if (scenario === 'dead_scenario') {
+                maxRetries.value = 1; // Will fail immediately to DLQ
+            } else {
+                maxRetries.value = 3;
+            }
+        }
+
+        // Show toast notification
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        async function fetchData() {
+            try {
+                const response = await fetch(API_BASE + '/queue/jobs');
+                const data = await response.json();
+
+                if (data.success) {
+                    const jobs = data.jobs;
+                    updateColumn('pending', jobs.pending, 'var(--color-pending)');
+                    updateColumn('processing', jobs.processing, 'var(--color-processing)');
+                    updateColumn('delayed', jobs.delayed, 'var(--color-delayed)');
+                    updateColumn('dead', jobs.dead, 'var(--color-dead)');
+                    updateColumn('completed', jobs.completed, 'var(--color-completed)');
+
+                    // Update Metrics Panel
+                    document.getElementById('metric-pending').textContent = jobs.pending.length;
+                    document.getElementById('metric-processing').textContent = jobs.processing.length;
+                    document.getElementById('metric-delayed').textContent = jobs.delayed.length;
+                    document.getElementById('metric-dead').textContent = jobs.dead.length;
+                }
+            } catch (error) {
+                console.error('Error fetching jobs:', error);
+            }
+        }
+
+        function updateColumn(colName, jobs, colColor) {
+            const listEl = document.getElementById(`list-${colName}`);
+            const countEl = document.getElementById(`count-${colName}`);
+            
+            countEl.textContent = jobs.length;
+            listEl.innerHTML = '';
+
+            if (jobs.length === 0) {
+                listEl.innerHTML = `
+                    <div class="empty-state">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>
+                        Empty
+                    </div>
+                `;
+                return;
+            }
+
+            jobs.forEach(job => {
+                const card = document.createElement('div');
+                card.className = 'job-card';
+                card.style.setProperty('--card-glow', `${colColor}4d`);
+                card.style.setProperty('--card-glow-shadow', `${colColor}14`);
+                
+                let extraContent = '';
+                if (job.status === 'failed' && job.nextRunAt) {
+                    const secondsLeft = Math.max(0, Math.round((job.nextRunAt - Date.now()) / 1000));
+                    extraContent = `
+                        <div class="job-meta-row">
+                            <span class="countdown-label">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                                Retry in <span class="timer-countdown" data-timestamp="${job.nextRunAt}">${secondsLeft}s</span>
+                            </span>
+                        </div>
+                    `;
+                }
+
+                if (job.status === 'dead' && job.error) {
+                    extraContent = `
+                        <div class="job-error-msg">
+                            <strong>Err:</strong> ${job.error}
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="job-card-header">
+                        <span class="job-id" title="${job.id}">#${job.id.substring(0, 8)}...</span>
+                        <span class="job-type-badge">${job.type}</span>
+                    </div>
+                    <div class="job-payload">${JSON.stringify(job.payload)}</div>
+                    <div class="job-meta-row">
+                        <span>Attempts</span>
+                        <span class="job-attempts">${job.attempts} / ${job.maxRetries}</span>
+                    </div>
+                    ${extraContent}
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        async function handleEnqueue(event) {
+            event.preventDefault();
+            const type = document.getElementById('job-type').value;
+            const maxRetries = parseInt(document.getElementById('max-retries').value);
+            const payloadStr = document.getElementById('job-payload').value;
+
+            let payload = {};
+            try {
+                payload = JSON.parse(payloadStr);
+            } catch (e) {
+                showToast('Invalid JSON Payload', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(API_BASE + '/queue/enqueue', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type, payload, maxRetries })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast(`Job enqueued: ${result.jobId.substring(0, 8)}...`, 'success');
+                    fetchData();
+                } else {
+                    showToast(`Failed to enqueue job: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showToast(`Server Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function clearDatabase() {
+            if (!confirm('Are you sure you want to clear all jobs and flush the Redis database?')) return;
+            try {
+                const response = await fetch(API_BASE + '/queue/clear', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Database cleared successfully', 'success');
+                    fetchData();
+                } else {
+                    showToast('Failed to clear database', 'error');
+                }
+            } catch (error) {
+                showToast(`Server Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function runAutomatedTests() {
+            const btn = document.getElementById('btn-run-tests');
+            const terminalPanel = document.getElementById('terminal-panel');
+            const terminalOutput = document.getElementById('terminal-output');
+            
+            btn.disabled = true;
+            btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="animation: spin 1s linear infinite;"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg> Running Tests...`;
+            
+            terminalPanel.style.display = 'block';
+            terminalOutput.textContent = "⚙️ Running: `npx tsc && node dist/test.js`...\nThis compiles TS changes and executes the test suite (takes ~20 seconds).\n\n";
+            terminalOutput.style.color = '#cbd5e1';
+            
+            terminalPanel.scrollIntoView({ behavior: 'smooth' });
+
+            try {
+                const response = await fetch(API_BASE + '/queue/run-tests', { method: 'POST' });
+                const result = await response.json();
+                
+                terminalOutput.textContent += result.output || '';
+                
+                if (result.success) {
+                    showToast('All tests passed successfully!', 'success');
+                    terminalOutput.style.color = '#10b981';
+                } else {
+                    showToast('Test suite execution failed!', 'error');
+                    terminalOutput.style.color = '#f87171';
+                }
+            } catch (error) {
+                showToast(`Failed to invoke test suite: ${error.message}`, 'error');
+                terminalOutput.textContent += `\n❌ Request Error: ${error.message}`;
+                terminalOutput.style.color = '#f87171';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg> Run Automated Tests`;
+                fetchData();
+            }
+        }
+
+        async function bombardQueue() {
+            const btn = document.getElementById('btn-bombard');
+            btn.disabled = true;
+            btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="animation: spin 1s linear infinite;"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg> Bombarding...`;
+            
+            try {
+                const response = await fetch(API_BASE + '/queue/bombard', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    showToast(`Successfully bombarded queue with ${result.count} mixed scenario jobs!`, 'success');
+                    fetchData();
+                } else {
+                    showToast(`Failed to bombard queue: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showToast(`Server Error: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg> Bombard Concurrent Load`;
+            }
+        }
+
+        function hideTerminal() {
+            document.getElementById('terminal-panel').style.display = 'none';
+        }
+
+        // Live countdown updates for delayed job cards
+        setInterval(() => {
+            document.querySelectorAll('.timer-countdown').forEach(el => {
+                const timestamp = parseInt(el.getAttribute('data-timestamp'));
+                const secondsLeft = Math.max(0, Math.round((timestamp - Date.now()) / 1000));
+                el.textContent = `${secondsLeft}s`;
+            });
+        }, 1000);
+
+        // Initial fetch and set polling
+        fetchData();
+        setInterval(fetchData, 1000);
+    </script>
+</body>
+</html>
